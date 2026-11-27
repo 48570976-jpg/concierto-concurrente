@@ -1,66 +1,113 @@
-// Cada comprador se ejecutará como un hilo.
+// Cada comprador se ejecutará como un hilo por fases.
 public class Comprador extends Thread {
 
-    // Nombre del comprador.
-    private String nombre;
+    public static final int MAX_COMPRAS = 4;
 
-    // Todos los compradores compartirán
-    // el mismo objeto VentaEntradas.
+    private String nombre;
     private VentaEntradas venta;
 
-    // Contador individual de compras exitosas.
-    private int comprasExitosas;
+    // Cantidades configurables desde Main
+    private int metaFase1;
+    private int metaFase2;
+    private int metaFase3;
 
-    // Constructor.
-    public Comprador(String nombre, VentaEntradas venta) {
+    // Estado de la fase actual asignada por Main (1, 2 o 3)
+    private int faseActual;
 
-        // Inicializamos la clase padre Thread.
+    // Contadores individuales
+    private int comprasTotales;    // Incluye entradas luego devueltas (máx 4)
+    private int devolucionesTotales;
+    private int entradasActuales;  // Entradas que conserva en este momento
+
+    public Comprador(String nombre, VentaEntradas venta,
+                     int metaFase1, int metaFase2, int metaFase3) {
         super();
-
         this.nombre = nombre;
         this.venta = venta;
-        this.comprasExitosas = 0;
+        this.metaFase1 = metaFase1;
+        this.metaFase2 = metaFase2;
+        this.metaFase3 = metaFase3;
+        this.faseActual = 1;
+        this.comprasTotales = 0;
+        this.devolucionesTotales = 0;
+        this.entradasActuales = 0;
     }
 
-    // Método ejecutado cuando llamamos a start().
+    public void setFaseActual(int faseActual) {
+        this.faseActual = faseActual;
+    }
+
     @Override
     public void run() {
-
-        // El comprador intenta adquirir entradas
-        // mientras el sistema permita venderlas.
-        while (venta.comprarEntrada()) {
-
-            // Registramos una compra exitosa.
-            comprasExitosas++;
-
-            System.out.println(
-                nombre + " compró una entrada"
-            );
-
-            try {
-
-                // Pequeña pausa para visualizar
-                // cómo se intercalan los compradores.
-                Thread.sleep(100);
-
-            } catch (InterruptedException e) {
-
-                // Restauramos el estado de interrupción.
-                Thread.currentThread().interrupt();
-
-                // Terminamos el hilo si es interrumpido.
-                break;
-            }
+        if (faseActual == 1) {
+            ejecutarCompras(metaFase1);
+        } else if (faseActual == 2) {
+            ejecutarCancelaciones(metaFase2);
+        } else if (faseActual == 3) {
+            ejecutarCompras(metaFase3);
         }
-
-        System.out.println(
-            nombre + " finalizó. Compras realizadas: "
-            + comprasExitosas
-        );
     }
 
-    // Devuelve las compras realizadas por este hilo.
-    public int getComprasExitosas() {
-        return comprasExitosas;
+    private void ejecutarCompras(int cantidadSolicitada) {
+        for (int i = 0; i < cantidadSolicitada; i++) {
+            // Verifica el límite histórico de 4 entradas por comprador
+            if (comprasTotales >= MAX_COMPRAS) {
+                System.out.println(nombre + " alcanzó el límite máximo de " + MAX_COMPRAS + " compras.");
+                break;
+            }
+
+            if (venta.comprarEntrada()) {
+                comprasTotales++;
+                entradasActuales++;
+                System.out.println(nombre + " compró una entrada (Adquiridas: " + comprasTotales + "/" + MAX_COMPRAS + ")");
+            } else {
+                System.out.println(nombre + " no pudo comprar: stock agotado.");
+                break;
+            }
+
+            pausaSimulacion();
+        }
+    }
+
+    private void ejecutarCancelaciones(int cantidadADevolver) {
+        for (int i = 0; i < cantidadADevolver; i++) {
+            // Impide devolver más entradas de las que conserva o devolver dos veces la misma
+            if (entradasActuales <= 0) {
+                System.out.println(nombre + " no tiene entradas disponibles para devolver.");
+                break;
+            }
+
+            if (venta.cancelarCompra()) {
+                entradasActuales--;
+                devolucionesTotales++;
+                System.out.println(nombre + " devolvió una entrada (Conserva: " + entradasActuales + ")");
+            }
+
+            pausaSimulacion();
+        }
+    }
+
+    private void pausaSimulacion() {
+        try {
+            Thread.sleep(100);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    public String getNombreComprador() {
+        return nombre;
+    }
+
+    public int getComprasTotales() {
+        return comprasTotales;
+    }
+
+    public int getDevolucionesTotales() {
+        return devolucionesTotales;
+    }
+
+    public int getEntradasActuales() {
+        return entradasActuales;
     }
 }

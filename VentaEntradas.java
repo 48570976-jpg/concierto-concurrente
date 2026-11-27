@@ -1,53 +1,56 @@
 // Clase que administra las entradas del concierto.
 public class VentaEntradas {
 
-    // Cantidad de entradas disponibles.
     private int entradasDisponibles;
+    private int entradasCompradas;   // Total bruto de compras realizadas
+    private int entradasCanceladas;  // Total de devoluciones realizadas
 
-    // Cantidad de entradas vendidas.
-    private int entradasVendidas;
-
-    // Constructor.
     public VentaEntradas(int cantidad) {
-
-        // Evitamos crear un sistema con stock negativo.
         if (cantidad < 0) {
             throw new IllegalArgumentException(
                 "La cantidad no puede ser negativa"
             );
         }
-
         this.entradasDisponibles = cantidad;
-        this.entradasVendidas = 0;
+        this.entradasCompradas = 0;
+        this.entradasCanceladas = 0;
     }
 
     // Método sincronizado para comprar una entrada.
-    // Solo un hilo puede ejecutar este método
-    // a la vez sobre el mismo objeto VentaEntradas.
     public synchronized boolean comprarEntrada() {
-
-        // Si no hay entradas, la compra no se realiza.
         if (entradasDisponibles == 0) {
             return false;
         }
-
-        // Descontamos una entrada disponible.
         entradasDisponibles--;
-
-        // Registramos una venta exitosa.
-        entradasVendidas++;
-
+        entradasCompradas++;
         return true;
     }
 
-    // Consulta segura del stock disponible.
+    // Método sincronizado para devolver/cancelar una entrada.
+    public synchronized boolean cancelarCompra() {
+        // Evita devolver si no hay entradas vendidas netas actualmente
+        if (getEntradasVendidas() <= 0) {
+            return false;
+        }
+        entradasDisponibles++;
+        entradasCanceladas++;
+        return true;
+    }
+
     public synchronized int getEntradasDisponibles() {
         return entradasDisponibles;
     }
 
-    // Consulta segura de las entradas vendidas.
+    public synchronized int getEntradasCompradas() {
+        return entradasCompradas;
+    }
+
+    public synchronized int getEntradasCanceladas() {
+        return entradasCanceladas;
+    }
+
+    // Ventas netas = compras realizadas menos cancelaciones
     public synchronized int getEntradasVendidas() {
-        return entradasVendidas;
+        return entradasCompradas - entradasCanceladas;
     }
 }
-//25581525625
